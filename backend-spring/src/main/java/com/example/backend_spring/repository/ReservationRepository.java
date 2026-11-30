@@ -15,9 +15,12 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 
     List<Reservation> findAllByOrderByCheckInDesc();
 
-    long countByCheckInAndStatusNot(LocalDate checkIn, ReservationStatus status);
+    // "In" w nazwie metody Spring Data traktuje jak operator IN, dlatego jawne zapytania
+    @Query("select count(r) from Reservation r where r.checkIn = :date and r.status <> :status")
+    long countArrivals(@Param("date") LocalDate date, @Param("status") ReservationStatus status);
 
-    long countByCheckOutAndStatusNot(LocalDate checkOut, ReservationStatus status);
+    @Query("select count(r) from Reservation r where r.checkOut = :date and r.status <> :status")
+    long countDepartures(@Param("date") LocalDate date, @Param("status") ReservationStatus status);
 
     long countByStatus(ReservationStatus status);
 

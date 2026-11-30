@@ -30,8 +30,8 @@ public class ReportService {
         return new DailyReportDto(
                 date,
                 totalRooms,
-                reservations.countByCheckInAndStatusNot(date, ReservationStatus.CANCELLED),
-                reservations.countByCheckOutAndStatusNot(date, ReservationStatus.CANCELLED),
+                reservations.countArrivals(date, ReservationStatus.CANCELLED),
+                reservations.countDepartures(date, ReservationStatus.CANCELLED),
                 reservations.countByStatus(ReservationStatus.CHECKED_IN),
                 revenueClient.dailyReport(date, totalRooms)
         );
