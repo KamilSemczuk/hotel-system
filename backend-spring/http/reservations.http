@@ -1,5 +1,6 @@
 ### Lista rezerwacji
 GET http://localhost:8080/api/reservations
+Authorization: Basic recepcja haslo123
 
 ### Nowa rezerwacja
 POST http://localhost:8080/api/reservations
@@ -30,12 +31,15 @@ Content-Type: application/json
 
 ### Zameldowanie
 PATCH http://localhost:8080/api/reservations/2/check-in
+Authorization: Basic recepcja haslo123
 
 ### Wymeldowanie
 PATCH http://localhost:8080/api/reservations/2/check-out
+Authorization: Basic recepcja haslo123
 
 ### Anulowanie
 PATCH http://localhost:8080/api/reservations/1/cancel
+Authorization: Basic recepcja haslo123
 
 ### Wolne pokoje z cenami z .NET (pt–pon)
 GET http://localhost:8080/api/rooms/available?from=2026-11-06&to=2026-11-09
@@ -55,3 +59,4 @@ Content-Type: application/json
 
 ### Raport dzienny (Spring + .NET)
 GET http://localhost:8080/api/admin/reports/daily?date=2026-11-07
+Authorization: Basic manager haslo123

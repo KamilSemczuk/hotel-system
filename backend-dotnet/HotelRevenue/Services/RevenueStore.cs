@@ -1,47 +1,55 @@
-using System.Collections.Concurrent;
+using HotelRevenue.Data;
 using HotelRevenue.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace HotelRevenue.Services;
 
-// Dane trzymane w pamięci (znikają po restarcie serwisu) – wystarczy na MVP
-public class RevenueStore
+// Rezerwacje zgłoszone przez Springa, trzymane w bazie hotel_revenue (przeżywają restart serwisu)
+public class RevenueStore(RevenueDbContext db)
 {
-    private readonly ConcurrentDictionary<long, Booking> _bookings = new();
-
+    // Ponowne zgłoszenie tej samej rezerwacji nadpisuje jej dane
     public Booking Register(BookingRequest req)
     {
-        var booking = new Booking
+        var booking = db.Bookings.Find(req.ReservationId);
+        if (booking is null)
         {
-            ReservationId = req.ReservationId,
-            RoomNumber = req.RoomNumber,
-            Category = req.Category,
-            CheckIn = req.CheckIn,
-            CheckOut = req.CheckOut,
-            TotalPrice = req.TotalPrice
-        };
-        _bookings[req.ReservationId] = booking;
+            booking = new Booking { ReservationId = req.ReservationId };
+            db.Bookings.Add(booking);
+        }
+        booking.RoomNumber = req.RoomNumber;
+        booking.Category = req.Category;
+        booking.CheckIn = req.CheckIn;
+        booking.CheckOut = req.CheckOut;
+        booking.TotalPrice = req.TotalPrice;
+        booking.Status = BookingStatus.Active;
+        booking.CancelledAt = null;
+
+        db.SaveChanges();
         return booking;
     }
 
     public Booking? Cancel(long reservationId)
     {
-        if (!_bookings.TryGetValue(reservationId, out var booking))
+        var booking = db.Bookings.Find(reservationId);
+        if (booking is null)
         {
             return null;
         }
         booking.Status = BookingStatus.Cancelled;
         booking.CancelledAt = DateTime.Now;
+        db.SaveChanges();
         return booking;
     }
 
-    public IEnumerable<Booking> All() => _bookings.Values.OrderBy(b => b.ReservationId);
+    public IEnumerable<Booking> All() =>
+        db.Bookings.AsNoTracking().OrderBy(b => b.ReservationId).ToList();
 
     public DailyReport Daily(DateOnly date, int? totalRooms)
     {
-        var active = _bookings.Values.Where(b => b.Status == BookingStatus.Active).ToList();
-
         // Pokoje zajęte w nocy z "date" na "date + 1"
-        var staying = active.Where(b => b.CheckIn <= date && date < b.CheckOut).ToList();
+        var staying = db.Bookings.AsNoTracking()
+            .Where(b => b.Status == BookingStatus.Active && b.CheckIn <= date && date < b.CheckOut)
+            .ToList();
 
         var occupied = staying.Count;
         var revenue = staying.Sum(b => b.PricePerNight);
@@ -55,9 +63,11 @@ public class RevenueStore
             revPar = Math.Round(revenue / totalRooms.Value, 2);
         }
 
-        var newBookings = _bookings.Values.Count(b => DateOnly.FromDateTime(b.RegisteredAt) == date);
-        var cancellations = _bookings.Values.Count(b =>
-            b.CancelledAt is not null && DateOnly.FromDateTime(b.CancelledAt.Value) == date);
+        var dayStart = date.ToDateTime(TimeOnly.MinValue);
+        var dayEnd = dayStart.AddDays(1);
+        var newBookings = db.Bookings.Count(b => b.RegisteredAt >= dayStart && b.RegisteredAt < dayEnd);
+        var cancellations = db.Bookings.Count(b =>
+            b.CancelledAt != null && b.CancelledAt >= dayStart && b.CancelledAt < dayEnd);
 
         return new DailyReport(date, occupied, totalRooms, occupancy, revenue, adr, revPar,
             newBookings, cancellations);

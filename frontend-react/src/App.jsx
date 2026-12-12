@@ -1,9 +1,22 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { auth } from './api.js'
 import GuestPage from './pages/GuestPage.jsx'
 import AdminPage from './pages/AdminPage.jsx'
+import LoginPage from './pages/LoginPage.jsx'
 
 export default function App() {
   const [view, setView] = useState('guest')
+  const [user, setUser] = useState(null)
+
+  // Po odświeżeniu strony przywracamy zalogowanego pracownika
+  useEffect(() => {
+    auth.current().then(setUser)
+  }, [])
+
+  function logout() {
+    auth.logout()
+    setUser(null)
+  }
 
   return (
     <div className="app">
@@ -25,10 +38,18 @@ export default function App() {
           >
             Panel recepcji
           </button>
+          {user && (
+            <button className="nav-link" onClick={logout} title={`Zalogowany: ${user.username}`}>
+              Wyloguj ({user.username})
+            </button>
+          )}
         </nav>
       </header>
 
-      <main className="content">{view === 'guest' ? <GuestPage /> : <AdminPage />}</main>
+      <main className="content">
+        {view === 'guest' && <GuestPage />}
+        {view === 'admin' && (user ? <AdminPage user={user} /> : <LoginPage onLogin={setUser} />)}
+      </main>
     </div>
   )
 }
