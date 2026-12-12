@@ -2,19 +2,21 @@ import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { formatDate, formatMoney, STATUS_LABELS, today } from '../utils.js'
 
+// managerOnly – zakładka widoczna tylko dla roli MANAGER (Spring i tak zwróci 403 recepcji)
 const TABS = [
   { id: 'reservations', label: 'Rezerwacje' },
-  { id: 'report', label: 'Raport dzienny' },
+  { id: 'report', label: 'Raport dzienny', managerOnly: true },
   { id: 'rooms', label: 'Pokoje' },
 ]
 
-export default function AdminPage() {
+export default function AdminPage({ user }) {
   const [tab, setTab] = useState('reservations')
+  const tabs = TABS.filter((t) => !t.managerOnly || user.role === 'MANAGER')
 
   return (
     <div className="page">
       <div className="tabs">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button key={t.id} className={tab === t.id ? 'tab active' : 'tab'} onClick={() => setTab(t.id)}>
             {t.label}
           </button>

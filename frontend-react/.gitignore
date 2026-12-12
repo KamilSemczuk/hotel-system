@@ -1,3 +1,4 @@
 node_modules/
 dist/
 *.local
+frontend-react\DOCS_review.md

@@ -1,6 +1,5 @@
 package com.example.backend_spring.model;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
@@ -26,7 +25,6 @@ public class Amenity implements BaseEntity<Long> {
     private String name;
 
     // Druga strona relacji wiele-do-wielu (właścicielem jest Room)
-    @JsonIgnore
     @ManyToMany(mappedBy = "amenities")
     private Set<Room> rooms = new HashSet<>();
 

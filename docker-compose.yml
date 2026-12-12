@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: hotel
       POSTGRES_PASSWORD: hotel
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -19,8 +19,13 @@ services:
   backend-dotnet:
     build: ./backend-dotnet/HotelRevenue
     container_name: hotel-dotnet
+    environment:
+      ConnectionStrings__Revenue: Host=postgres;Port=5432;Database=hotel_revenue;Username=hotel;Password=hotel
     ports:
-      - "5000:8080"
+      - "127.0.0.1:5000:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   backend-spring:
     build: ./backend-spring
@@ -31,7 +36,7 @@ services:
       SPRING_DATASOURCE_PASSWORD: hotel
       REVENUE_API_URL: http://backend-dotnet:8080
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     depends_on:
       postgres:
         condition: service_healthy

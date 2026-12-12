@@ -5,6 +5,7 @@ import com.example.backend_spring.dto.CreateReservationRequest;
 import com.example.backend_spring.dto.ReservationDto;
 import com.example.backend_spring.exception.ConflictException;
 import com.example.backend_spring.exception.NotFoundException;
+import com.example.backend_spring.mapper.ReservationMapper;
 import com.example.backend_spring.model.Guest;
 import com.example.backend_spring.model.Reservation;
 import com.example.backend_spring.model.ReservationStatus;
@@ -25,23 +26,26 @@ public class ReservationService {
     private final RoomRepository rooms;
     private final GuestRepository guests;
     private final RevenueClient revenueClient;
+    private final ReservationMapper mapper;
 
     public ReservationService(ReservationRepository reservations, RoomRepository rooms,
-                              GuestRepository guests, RevenueClient revenueClient) {
+                              GuestRepository guests, RevenueClient revenueClient,
+                              ReservationMapper mapper) {
         this.reservations = reservations;
         this.rooms = rooms;
         this.guests = guests;
         this.revenueClient = revenueClient;
+        this.mapper = mapper;
     }
 
     @Transactional(readOnly = true)
     public List<ReservationDto> findAll() {
-        return reservations.findAllByOrderByCheckInDesc().stream().map(ReservationDto::from).toList();
+        return reservations.findAllByOrderByCheckInDesc().stream().map(mapper::toDto).toList();
     }
 
     @Transactional(readOnly = true)
     public ReservationDto findById(Long id) {
-        return ReservationDto.from(get(id));
+        return mapper.toDto(get(id));
     }
 
     public ReservationDto create(CreateReservationRequest req) {
@@ -59,10 +63,9 @@ public class ReservationService {
 
         // Gość rozpoznawany po e-mailu; jeśli go nie ma, tworzymy nowego
         Guest guest = guests.findByEmail(req.email())
-                .orElseGet(() -> guests.save(
-                        new Guest(req.firstName(), req.lastName(), req.email(), req.phone())));
+                .orElseGet(() -> guests.save(mapper.toGuest(req)));
 
-        Reservation reservation = new Reservation(room, guest, req.checkIn(), req.checkOut());
+        Reservation reservation = mapper.toEntity(req, room, guest);
 
         // Cena dynamiczna z serwisu .NET
         reservation.setTotalPrice(revenueClient.quoteTotal(
@@ -74,7 +77,7 @@ public class ReservationService {
         revenueClient.registerBooking(saved.getId(), room.getNumber(), room.getCategory().getName(),
                 saved.getCheckIn(), saved.getCheckOut(), saved.getTotalPrice());
 
-        return ReservationDto.from(saved);
+        return mapper.toDto(saved);
     }
 
     public ReservationDto cancel(Long id) {
@@ -82,21 +85,21 @@ public class ReservationService {
         requireStatus(r, ReservationStatus.BOOKED, "anulować");
         r.setStatus(ReservationStatus.CANCELLED);
         revenueClient.cancelBooking(r.getId());
-        return ReservationDto.from(r);
+        return mapper.toDto(r);
     }
 
     public ReservationDto checkIn(Long id) {
         Reservation r = get(id);
         requireStatus(r, ReservationStatus.BOOKED, "zameldować");
         r.setStatus(ReservationStatus.CHECKED_IN);
-        return ReservationDto.from(r);
+        return mapper.toDto(r);
     }
 
     public ReservationDto checkOut(Long id) {
         Reservation r = get(id);
         requireStatus(r, ReservationStatus.CHECKED_IN, "wymeldować");
         r.setStatus(ReservationStatus.CHECKED_OUT);
-        return ReservationDto.from(r);
+        return mapper.toDto(r);
     }
 
     private Reservation get(Long id) {

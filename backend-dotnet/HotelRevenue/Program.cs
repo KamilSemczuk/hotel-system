@@ -1,16 +1,37 @@
+using HotelRevenue.Data;
 using HotelRevenue.Models;
 using HotelRevenue.Services;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddDbContext<RevenueDbContext>(o =>
+    o.UseNpgsql(builder.Configuration.GetConnectionString("Revenue")));
 builder.Services.AddSingleton<PricingService>();
-builder.Services.AddSingleton<RevenueStore>();
+builder.Services.AddScoped<RevenueStore>();
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 var app = builder.Build();
+
+// Przy starcie tworzy bazę hotel_revenue i tabelę booking, jeśli jeszcze ich nie ma.
+// Kilka prób, bo PostgreSQL może jeszcze wstawać.
+for (var attempt = 1; ; attempt++)
+{
+    try
+    {
+        using var scope = app.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<RevenueDbContext>().Database.EnsureCreated();
+        break;
+    }
+    catch (Exception e) when (attempt < 10)
+    {
+        app.Logger.LogWarning("Baza niedostępna (próba {Attempt}): {Message}", attempt, e.Message);
+        Thread.Sleep(2000);
+    }
+}
 
 app.MapGet("/", () => "HotelRevenue API działa");
 

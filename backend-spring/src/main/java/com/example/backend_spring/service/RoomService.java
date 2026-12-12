@@ -4,6 +4,7 @@ import com.example.backend_spring.client.RevenueClient;
 import com.example.backend_spring.dto.RoomDto;
 import com.example.backend_spring.dto.RoomRequest;
 import com.example.backend_spring.exception.NotFoundException;
+import com.example.backend_spring.mapper.RoomMapper;
 import com.example.backend_spring.model.Amenity;
 import com.example.backend_spring.model.Category;
 import com.example.backend_spring.model.ReservationStatus;
@@ -26,21 +27,23 @@ public class RoomService {
     private final CategoryRepository categoryRepository;
     private final AmenityRepository amenityRepository;
     private final RevenueClient revenueClient;
+    private final RoomMapper mapper;
 
     public RoomService(RoomRepository roomRepository, CategoryRepository categoryRepository,
-                       AmenityRepository amenityRepository, RevenueClient revenueClient) {
+                       AmenityRepository amenityRepository, RevenueClient revenueClient, RoomMapper mapper) {
         this.roomRepository = roomRepository;
         this.categoryRepository = categoryRepository;
         this.amenityRepository = amenityRepository;
         this.revenueClient = revenueClient;
+        this.mapper = mapper;
     }
 
     public List<RoomDto> findAll() {
-        return roomRepository.findAll().stream().map(RoomDto::from).toList();
+        return roomRepository.findAll().stream().map(mapper::toDto).toList();
     }
 
     public RoomDto findById(Long id) {
-        return RoomDto.from(getRoom(id));
+        return mapper.toDto(getRoom(id));
     }
 
     // Wolne pokoje + aktualna cena za pobyt z serwisu .NET
@@ -49,26 +52,24 @@ public class RoomService {
             throw new IllegalArgumentException("Data 'to' musi być późniejsza niż 'from'");
         }
         return roomRepository.findAvailable(from, to, ReservationStatus.CANCELLED).stream()
-                .map(room -> RoomDto.from(room,
+                .map(room -> mapper.toDto(room,
                         revenueClient.quoteTotal(room.getCategory().getBasePrice(), from, to)))
                 .toList();
     }
 
     @Transactional
     public RoomDto create(RoomRequest req) {
-        Room room = new Room(req.number(), req.floor(), getCategory(req.categoryId()));
+        Room room = mapper.toEntity(req, getCategory(req.categoryId()));
         setAmenities(room, req);
-        return RoomDto.from(roomRepository.save(room));
+        return mapper.toDto(roomRepository.save(room));
     }
 
     @Transactional
     public RoomDto update(Long id, RoomRequest req) {
         Room room = getRoom(id);
-        room.setNumber(req.number());
-        room.setFloor(req.floor());
-        room.setCategory(getCategory(req.categoryId()));
+        mapper.updateEntity(room, req, getCategory(req.categoryId()));
         setAmenities(room, req);
-        return RoomDto.from(room);
+        return mapper.toDto(room);
     }
 
     @Transactional
@@ -82,14 +83,14 @@ public class RoomService {
     public RoomDto addAmenity(Long roomId, Long amenityId) {
         Room room = getRoom(roomId);
         room.addAmenity(getAmenity(amenityId));
-        return RoomDto.from(room);
+        return mapper.toDto(room);
     }
 
     @Transactional
     public RoomDto removeAmenity(Long roomId, Long amenityId) {
         Room room = getRoom(roomId);
         room.removeAmenity(getAmenity(amenityId));
-        return RoomDto.from(room);
+        return mapper.toDto(room);
     }
 
     private void setAmenities(Room room, RoomRequest req) {

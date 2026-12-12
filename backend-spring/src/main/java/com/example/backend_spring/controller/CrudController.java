@@ -1,6 +1,5 @@
 package com.example.backend_spring.controller;
 
-import com.example.backend_spring.model.BaseEntity;
 import com.example.backend_spring.service.CrudService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -10,35 +9,36 @@ import java.util.List;
 
 /**
  * Generyczny kontroler REST: GET, GET/{id}, POST, PUT/{id}, DELETE/{id}.
+ * Przyjmuje DTO wejściowe (REQ), zwraca DTO wyjściowe (RES) – nigdy encję.
  * Klasa pochodna podaje tylko @RequestMapping i serwis.
  */
-public abstract class CrudController<T extends BaseEntity<ID>, ID> {
+public abstract class CrudController<ID, REQ, RES> {
 
-    protected final CrudService<T, ID> service;
+    protected final CrudService<?, ID, REQ, RES> service;
 
-    protected CrudController(CrudService<T, ID> service) {
+    protected CrudController(CrudService<?, ID, REQ, RES> service) {
         this.service = service;
     }
 
     @GetMapping
-    public List<T> getAll() {
+    public List<RES> getAll() {
         return service.findAll();
     }
 
     @GetMapping("/{id}")
-    public T getById(@PathVariable ID id) {
+    public RES getById(@PathVariable ID id) {
         return service.findById(id);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public T create(@Valid @RequestBody T entity) {
-        return service.create(entity);
+    public RES create(@Valid @RequestBody REQ request) {
+        return service.create(request);
     }
 
     @PutMapping("/{id}")
-    public T update(@PathVariable ID id, @Valid @RequestBody T entity) {
-        return service.update(id, entity);
+    public RES update(@PathVariable ID id, @Valid @RequestBody REQ request) {
+        return service.update(id, request);
     }
 
     @DeleteMapping("/{id}")
